@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import select, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError
 
 from provenant.api.db import Document, make_engine, make_sessionmaker, tenant_session
@@ -382,3 +383,22 @@ def test_covenant_adjustments_are_tenant_isolated(client, app, database_url):
         assert s.scalar(text("select count(*) from covenant_adjustments")) == 1
     with tenant_session(factory, "firm-b") as s:
         assert s.scalar(text("select count(*) from covenant_adjustments")) == 0
+
+
+def test_the_append_only_function_is_locked_down(database_url):
+    """Every function Provenant owns has a fixed search_path and cannot be called by the app role or the public."""
+    with make_engine(database_url).connect() as c:
+        rows = c.execute(text("""
+            select p.proname, p.prosecdef, p.proconfig, has_function_privilege(p.oid, 'execute'),
+                   exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.grantee = 0)
+            from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'public' and p.proname like 'provenant%'""")).all()
+    assert [tuple(r) for r in rows] == [("provenant_forbid_mutation", False, ["search_path=pg_catalog"], False, False)]
+
+
+def test_append_only_triggers_still_fire_for_the_owner(database_url):
+    """The trigger, not only the missing grant, stops a change: the owner holds every privilege on the table."""
+    owner = make_url(PG_ADMIN_URL).set(drivername="postgresql+psycopg", database=make_url(database_url).database)
+    for statement in ("update review_events set after = 'x'", "delete from review_events", "truncate review_events"):
+        with make_engine(owner.render_as_string(hide_password=False)).connect() as c, pytest.raises(DBAPIError, match="review_events is append-only"):
+            c.execute(text(statement))
