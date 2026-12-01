@@ -49,3 +49,22 @@ Both re-keyings are where errors hide, and a missed breach or a missed cure wind
   above (DSCR, capex limits, baskets).
 - AI-suggested account mapping. The preparer supplies the category column today.
 - Claude extraction of covenant terms. The label extractor covers conventional wording.
+
+## Addendum: stress tests (2026-12-01)
+
+`covenants/stress.py` runs the same engine on changed figures for one tested quarter. It is a what-if: the route
+(`POST /documents/{id}/covenants/stress`) reads only, and the panel says so. Choices that affect the answer:
+
+- An EBITDA change is to trading EBITDA, before the agreement's adjustments, and the adjustments are re-run. A fall
+  therefore shrinks an add-back cap too, which scaling the ratio would miss. Its break point differs from the
+  headroom shown on the result whenever there are adjustments, because headroom is on covenant EBITDA.
+- A rise in borrowings is borrowed and spent (cash does not move) and does not raise interest by itself. Under a
+  springing covenant it counts as drawn on the revolver up to the commitment; a fall never lowers the drawn amount,
+  so a what-if cannot switch a test off.
+- A break point moves one driver with the rest of the scenario held, to 0.01%, rounded to the side that still
+  complies. When the covenant is already breached it reports the smallest change that cures it. A covenant that
+  cannot be tested has no break point.
+- Whether the figures can be relied on is judged on the recorded figures, so a what-if cannot create or hide a
+  problem.
+
+Not covered: several quarters at once, and thresholds that step later than the quarter chosen.

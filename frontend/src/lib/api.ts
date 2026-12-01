@@ -5,6 +5,8 @@ import type {
   CovenantAdjustment,
   CovenantPeriodInput,
   CovenantRun,
+  CovenantStress,
+  StressDriver,
   DocumentSummary,
   Field,
   FieldName,
@@ -103,6 +105,8 @@ export const api = {
     call<CovenantPeriodInput>(`/documents/${id}/covenants/periods/${periodEnd}`, { ...json(body), method: "PUT" }),
   confirmPeriodInput: (id: string, periodEnd: string) =>
     call<CovenantPeriodInput>(`/documents/${id}/covenants/periods/${periodEnd}/confirm`, { method: "POST" }),
+  covenantStress: (id: string, body: Record<StressDriver, string> & { period_end: string; down: string }) =>
+    call<CovenantStress>(`/documents/${id}/covenants/stress`, json(body)),
   addCovenantAdjustment: (id: string, body: {
     kind: CovenantAdjustment["kind"]; clause: string; basis: string; quarter_end?: string; label?: string;
     amount?: string; capped?: boolean; lease_document_id?: string;

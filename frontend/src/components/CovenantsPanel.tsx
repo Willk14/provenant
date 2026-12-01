@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { StressPanel } from "@/components/StressPanel";
 import { api, ApiError } from "@/lib/api";
 import { formatAmount, formatDate } from "@/lib/format";
 import {
@@ -168,6 +169,8 @@ export function CovenantsPanel({ doc, onTrace }: Props) {
           </>
         )
       )}
+
+      {run && <StressPanel documentId={doc.id} run={run} />}
 
       <TrialBalances doc={doc} tbs={tbs} onChanged={load} />
     </>

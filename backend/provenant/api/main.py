@@ -37,6 +37,7 @@ from provenant.api import (
     trust_routes,
     variance,
 )
+from provenant.covenants import Category, stress
 from provenant.covenants.engine import quarters_back
 from provenant.api.auth import AuthError, Authenticator, Principal, authenticator_from_env, principal_from
 from provenant.api.db import Document, FieldRow, make_engine, make_sessionmaker, tenant_session
@@ -312,6 +313,60 @@ class CovenantsOut(BaseModel):
     adjustments: list[AdjustmentOut]
 
 
+Change = Annotated[Decimal, Field(ge=-1, le=3, decimal_places=4)]
+
+
+class StressIn(BaseModel):
+    """Each change is a fraction: -0.2 is a fall of 20%."""
+
+    period_end: date | None = None
+    ebitda: Change = Decimal(0)
+    borrowings: Change = Decimal(0)
+    interest: Change = Decimal(0)
+    cash: Change = Decimal(0)
+    down: Literal["borrowings", "interest", "cash"] = "borrowings"  # the heat map's second driver
+
+
+class StressFigureOut(BaseModel):
+    key: str
+    base: Decimal
+    stressed: Decimal
+
+
+class StressResultOut(BaseModel):
+    kind: str
+    threshold: Decimal
+    base_status: str
+    base_value: Decimal | None
+    status: str
+    value: Decimal | None
+    note: str
+
+
+class BreakPointOut(BaseModel):
+    kind: str
+    driver: str
+    state: Literal["holds", "cure", "undetermined"]
+    change: Decimal | None
+
+
+class StressGridOut(BaseModel):
+    down: str
+    curing: bool
+    across_steps: list[Decimal]
+    down_steps: list[Decimal]
+    cells: list[list[str]]
+
+
+class StressOut(BaseModel):
+    period_end: date
+    tested_dates: list[date]
+    figures: list[StressFigureOut]
+    results: list[StressResultOut]
+    break_points: list[BreakPointOut]
+    grid: StressGridOut
+
+
 # ---- app -------------------------------------------------------------------------------------
 
 
@@ -577,6 +632,52 @@ def create_app(
             inputs=[FieldOut.of(f) for f in r.fields],
             period_inputs=[PeriodInputOut.of(x) for x in r.period_inputs],
             adjustments=[AdjustmentOut.of(x) for x in r.adjustments],
+        )
+
+    @app.post("/documents/{document_id}/covenants/stress", response_model=StressOut)
+    def covenant_stress(document_id: str, body: StressIn, p: Auth, s: Db) -> StressOut:
+        """A what-if on one tested date. Reads only: nothing is stored and no result changes."""
+        r = covenants.covenant_run(s, p.tenant_id, document_id, date.today())
+        period_end, subject = r.subject(body.period_end)
+        scenario = stress.Scenario(body.ebitda, body.borrowings, body.interest, body.cash)
+        base, now = stress.outcome(subject, stress.Scenario()), stress.outcome(subject, scenario)
+
+        def shown(res) -> Decimal | None:
+            return None if res.value is None else round(res.value, 2 if res.covenant.kind == "min_liquidity" else 4)
+
+        def steps(first: int, last: int, by: int) -> list[Decimal]:
+            return [Decimal(n) / 100 for n in range(first, last + 1, by)]
+
+        down = stress.Driver(body.down)
+        # Compliant now: the map shows what would break it. In breach: what would cure it.
+        curing = base.worst == "breach"
+        across_steps = steps(0, 60, 5) if curing else steps(-30, 30, 5)
+        if down is stress.Driver.CASH:
+            down_steps = steps(0, 200, 20) if curing else steps(-100, 0, 10)[::-1]
+        else:
+            down_steps = steps(-50, 0, 5)[::-1] if curing else steps(0, 100, 10)
+        cash = Category.CASH
+        return StressOut(
+            period_end=period_end,
+            tested_dates=r.tested_dates(),
+            figures=[
+                StressFigureOut(key=key, base=round(b, 2), stressed=round(n, 2)) for key, b, n in (
+                    ("ebitda", base.figures.ebitda, now.figures.ebitda),
+                    ("net_debt", base.figures.net_debt, now.figures.net_debt),
+                    ("interest", base.figures.interest, now.figures.interest),
+                    ("cash", base.figures.totals[cash], now.figures.totals[cash]),
+                )
+            ],
+            results=[
+                StressResultOut(kind=n.covenant.kind.value, threshold=n.covenant.threshold, base_status=b.status,
+                                base_value=shown(b), status=n.status, value=shown(n), note=n.note)
+                for b, n in zip(base.results, now.results, strict=True)
+            ],
+            break_points=[BreakPointOut(kind=x.kind.value, driver=x.driver.value, state=x.state, change=x.change)
+                          for x in stress.break_points(subject, scenario)],
+            grid=StressGridOut(
+                down=down.value, curing=curing, across_steps=across_steps, down_steps=down_steps,
+                cells=stress.grid(subject, scenario, stress.Driver.EBITDA, across_steps, down, down_steps)),
         )
 
     @app.post("/documents/{document_id}/covenants/adjustments", response_model=AdjustmentOut, status_code=201)

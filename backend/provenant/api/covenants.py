@@ -30,7 +30,8 @@ from provenant.api.services import (
 )
 from provenant.core import tb_csv
 from provenant.core.money import to_decimal
-from provenant.covenants import Category, PeriodInput, TBLine, Terms, TestDate, TrialBalance, run
+from provenant.covenants import stress
+from provenant.covenants import Category, PeriodInput, TBLine, Terms, TestDate, TrialBalance, figures, run
 from provenant.covenants.engine import Adjustment, FrozenLease, month_end
 
 MAX_TB_BYTES = tb_csv.MAX_BYTES
@@ -202,6 +203,27 @@ class CovenantRun:
     as_of: date
     period_inputs: list[CovenantPeriodInputRow]
     adjustments: list[CovenantAdjustmentRow]
+    # The confirmed facts the engine ran on, so a stress test starts from exactly the same ones.
+    balances: list[TrialBalance]
+    confirmed: dict[date, PeriodInput]
+    addbacks: list[Adjustment]
+    leases: list[FrozenLease]
+    lease_problem: str | None
+
+    def tested_dates(self) -> list[date]:
+        return [t.period_end for t in self.test_dates if t.results]
+
+    def subject(self, period_end: date | None) -> tuple[date, stress.Subject]:
+        """What a stress test changes: the latest tested date unless one is named."""
+        tested = self.tested_dates()
+        if not tested:
+            raise Conflict("no test date has been tested yet: upload four quarters of trial balances")
+        on = period_end or tested[-1]
+        if on not in tested:
+            raise Conflict(f"{on.isoformat()} has not been tested")
+        return on, stress.Subject(
+            self.terms, figures({tb.period_end: tb for tb in self.balances}, on),
+            self.confirmed.get(on, PeriodInput()).revolver_drawn, self.addbacks, self.leases, self.lease_problem)
 
 
 def _terms(s: Session, tenant_id: str, document_id: str) -> tuple[Terms, list[FieldRow]]:
@@ -271,6 +293,11 @@ def covenant_run(s: Session, tenant_id: str, document_id: str, as_of: date) -> C
         as_of=as_of,
         period_inputs=input_rows,
         adjustments=adjustment_rows,
+        balances=trial_balances,
+        confirmed=confirmed,
+        addbacks=addbacks,
+        leases=leases,
+        lease_problem=lease_problem,
     )
 
 

@@ -467,6 +467,27 @@ export interface CovenantResult {
   note: string;
 }
 
+export type StressDriver = "ebitda" | "borrowings" | "interest" | "cash";
+export type StressStatus = CovenantResult["status"];
+
+/** A what-if on one tested quarter; nothing is stored. Changes are fractions (-0.2 is a fall of 20%). */
+export interface CovenantStress {
+  period_end: string;
+  tested_dates: string[];
+  figures: { key: "ebitda" | "net_debt" | "interest" | "cash"; base: string; stressed: string }[];
+  results: {
+    kind: CovenantKind;
+    threshold: string;
+    base_status: StressStatus;
+    base_value: string | null;
+    status: StressStatus;
+    value: string | null;
+    note: string;
+  }[];
+  break_points: { kind: CovenantKind; driver: StressDriver; state: "holds" | "cure" | "undetermined"; change: string | null }[];
+  grid: { down: Exclude<StressDriver, "ebitda">; curing: boolean; across_steps: string[]; down_steps: string[]; cells: StressStatus[][] };
+}
+
 export interface CovenantTestDate {
   period_end: string;
   certificate_due: string;

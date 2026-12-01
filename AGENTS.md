@@ -25,7 +25,7 @@ The Postgres suite needs a superuser URL (it creates a database per run and test
 | Path | What it is |
 |---|---|
 | `backend/provenant/core/` | `money.py` (strict Decimal parsing), `tb_csv.py` (trial balance CSV), formats |
-| `backend/provenant/leases/`, `covenants/` | Pure IFRS 16 and covenant engines |
+| `backend/provenant/leases/`, `covenants/` | Pure IFRS 16 and covenant engines; `covenants/stress.py`: what-if stress tests (ADR 0004 addendum) |
 | `backend/provenant/analytics/` | `journal.py`: general ledger to Parquet and journal entry tests in DuckDB (ADR 0009) |
 | `backend/provenant/tax/` | Pure tax code: `mapping.py` (FS lines, treatments, keyword suggestions), `engine.py` (computation, credits, deferred tax), `register.py` (fixed asset register CSV) |
 | `backend/provenant/legal/` | Contract review and retrieval: playbook, cited-finding toolbox, agents, chunks, embeddings (ADR 0011, 0012) |

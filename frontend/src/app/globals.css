@@ -3450,3 +3450,145 @@ body {
     max-width: 160px;
   }
 }
+
+/* ---- covenant stress test -------------------------------------------------------------------- */
+
+.stress {
+  margin-top: 14px;
+  padding: 14px;
+}
+
+.stress-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.stress-sliders {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px 18px;
+  margin-bottom: 14px;
+}
+
+.stress-slider {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  font-size: 13px;
+}
+
+.stress-slider input {
+  grid-column: 1 / -1;
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.stress-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.stress-result {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.stress-result[data-status="breach"] {
+  border-color: var(--bad);
+}
+
+.stress-result[data-status="warning"],
+.stress-result[data-status="undetermined"] {
+  border-color: var(--warn);
+}
+
+.stress-breaks {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.stress-breaks li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 3px 0;
+}
+
+.stress-breaks li span:last-child {
+  text-align: right;
+}
+
+.stress .workings-table th {
+  text-align: right;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.stress .workings-table th:first-child {
+  text-align: left;
+}
+
+.heat-scroll {
+  overflow-x: auto;
+}
+
+.heat {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-size: 11px;
+}
+
+.heat th {
+  padding: 2px 1px;
+  font-weight: 500;
+  color: var(--ink-2);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.heat td {
+  padding: 0;
+}
+
+.heat-cell {
+  width: 100%;
+  min-width: 24px;
+  height: 24px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: var(--surface-3);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.heat-cell[data-status="pass"] {
+  background: color-mix(in srgb, var(--ok) 45%, var(--surface));
+}
+
+.heat-cell[data-status="warning"] {
+  background: color-mix(in srgb, var(--warn) 55%, var(--surface));
+}
+
+.heat-cell[data-status="breach"] {
+  background: color-mix(in srgb, var(--bad) 60%, var(--surface));
+}
+
+.heat-cell[aria-pressed="true"] {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+.heat-cell:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
