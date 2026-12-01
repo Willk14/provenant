@@ -73,3 +73,15 @@ def test_email_settings_load_from_the_env_file_without_overriding_the_environmen
     assert "PROVENANT_SMTP_USER" not in os.environ  # comments are skipped
     assert "PROVENANT_SUPABASE_REF" not in os.environ  # only email and link settings are loaded
     monkeypatch.delenv("PROVENANT_SMTP_HOST")
+
+
+def test_the_database_folder_is_not_in_temp_or_the_reset_folder(monkeypatch):
+    # Windows Storage Sense empties the temp folder of old files, and --reset deletes backend/.dev.
+    import tempfile
+
+    monkeypatch.delenv("PROVENANT_DEV_PGDATA", raising=False)
+    dev = _dev()
+    folder = dev.default_pg_dir().resolve()
+    assert dev.PG_DIR.resolve() == folder
+    assert not folder.is_relative_to(Path(tempfile.gettempdir()).resolve())
+    assert not folder.is_relative_to(dev.DATA.resolve())

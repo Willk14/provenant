@@ -5,8 +5,8 @@
     python scripts/dev.py --sqlite   # the old single-file SQLite database instead
     python scripts/dev.py --supabase # the hosted Supabase database, using the settings in backend/.env
 
-Postgres runs embedded (pgserver, no Docker), in the same data directory the Postgres test suite uses, as a
-separate `provenant` database. Migrations run as the owner; the API connects as `provenant_app`, a non-superuser,
+Postgres runs embedded (pgserver, no Docker), in a data directory of its own outside the temp folder
+(PROVENANT_DEV_PGDATA overrides it), as a `provenant` database. Migrations run as the owner; the API connects as `provenant_app`, a non-superuser,
 so row-level security applies exactly as deployed. The server's port can change between restarts; this script
 asks the server for it every time.
 
@@ -15,12 +15,22 @@ Never use this outside your own machine: identity comes from request headers.
 import os
 import shutil
 import sys
-import tempfile
 from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parent.parent
 DATA = BACKEND / ".dev"
-PG_DIR = Path(os.environ.get("PROVENANT_DEV_PGDATA", Path(tempfile.gettempdir()) / "pv-pg"))
+
+
+def default_pg_dir() -> Path:
+    """Outside the temp folder: Windows Storage Sense deletes old files there, which destroyed a database whose rarely
+    touched files aged out. Outside backend/.dev too, which --reset deletes. The desktop launcher sets its own folder."""
+    if sys.platform == "win32":
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+        return base / "Provenant" / "dev-pg"
+    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "provenant" / "dev-pg"
+
+
+PG_DIR = Path(os.environ.get("PROVENANT_DEV_PGDATA") or default_pg_dir())
 APP_ROLE, APP_PASSWORD, DATABASE = "provenant_app", "provenant_app_dev", "provenant"
 
 LOCAL_SETTINGS = ("PROVENANT_SMTP_", "PROVENANT_INBOUND_", "PROVENANT_APP_URL", "PROVENANT_DEV_EMAILS",
